@@ -21,10 +21,10 @@ log = logging.getLogger("ada_hub_bots.whatsapp")
 
 class WhatsAppChannel:
     def __init__(self, engine, access_token: str, phone_number_id: str, verify_token: str, app_secret: str,
-                 transcriber=None, graph_base: str = "https://graph.facebook.com", graph_version: str = "v21.0"):
+                 transcriber=None, ocr=None, graph_base: str = "https://graph.facebook.com", graph_version: str = "v21.0"):
         if not (access_token and phone_number_id and verify_token and app_secret):
             raise ValueError("Faltan WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_VERIFY_TOKEN o WHATSAPP_APP_SECRET")
-        self.engine, self.transcriber = engine, transcriber
+        self.engine, self.transcriber, self.ocr = engine, transcriber, ocr
         self.token, self.phone_id = access_token, phone_number_id
         self.verify_token, self.app_secret = verify_token, app_secret.encode()
         self.graph = f"{graph_base.rstrip('/')}/{graph_version}"
@@ -85,6 +85,18 @@ class WhatsAppChannel:
             replies = self.engine.handle(sender, text=m["text"]["body"])
         elif kind == "interactive" and m["interactive"].get("type") == "button_reply":
             replies = self.engine.handle(sender, action=m["interactive"]["button_reply"]["id"])
+        elif kind == "image":
+            if str(sender) not in self.engine.allowed:
+                replies = self.engine.handle(sender, text="")
+            elif not self.ocr:
+                replies = [flow.Reply("Para leer capturas falta GOOGLE_VISION_API_KEY en el .env. Mientras tanto escribí la operación.")]
+            else:
+                from .. import screenshot
+                try:
+                    d, aviso = screenshot.read_order(self.download_media(m["image"]["id"]), m["image"].get("caption", ""), self.ocr)
+                except Exception as e:  # noqa: BLE001
+                    d, aviso = None, f"No pude leer la captura: {e}"
+                replies = [flow.Reply(aviso)] if aviso else self.engine.handle_drafts(sender, [d])
         elif kind == "audio":
             if str(sender) not in self.engine.allowed:
                 replies = self.engine.handle(sender, text="")
@@ -97,7 +109,7 @@ class WhatsAppChannel:
                 else:
                     replies = [flow.Reply(f'Escuché: "{text}"')] + self.engine.handle(sender, text=text)
         else:
-            replies = [flow.Reply("Por ahora entiendo texto y audios.")] if str(sender) in self.engine.allowed else []
+            replies = [flow.Reply("Por ahora entiendo texto, audios y capturas de órdenes.")] if str(sender) in self.engine.allowed else []
         for r in replies:
             self.send(sender, r)
 

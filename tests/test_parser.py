@@ -64,6 +64,13 @@ class Parser(unittest.TestCase):
         self.assertEqual(d.missing(), ["precio"])
         self.assertEqual(parse_message("hola, ¿cómo andás?", NOW), [])
 
+    def test_otc_con_fecha_y_pesos(self):
+        d = self.one("COMPRA OTC Matias  de 500.000ARS a 1730  ARS por usdt  destino binance  fecha 1/12/2026")
+        self.assertEqual((d.op_type, d.platform, d.counterparty, d.price, d.ars), ("otc", "binance", "Matias", 1730, 500000))
+        self.assertAlmostEqual(d.usdt, 289.0173, 3)
+        t = datetime.fromtimestamp(d.ts / 1000, ART)
+        self.assertEqual((t.year, t.month, t.day), (2026, 12, 1))
+
     def test_vendedor_no_es_verbo(self):
         self.assertEqual(parse_message("el vendedor me escribió", NOW), [])
 

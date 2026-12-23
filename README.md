@@ -45,6 +45,23 @@ En modo `consola` se prueba el flujo sin cuentas de Telegram ni WhatsApp: `/vinc
 `compré 1000 usdt a 1750 en binance, comisión 0,16%` · `vendí 500 a 1.760 bybit mercadopago con Juan` · `compré 300 a 1745 y vendí 300 a 1756 en bybit` ·
 `venta 2k usdt por $3.500.000 ayer 14:30`. Siempre muestra un resumen y guarda solo al tocar **Guardar**. Comandos: `/vincular /deshacer /resumen /id /ayuda`.
 
+## Capturas de órdenes de Binance (opcional)
+
+Además de texto y audios, el bot puede leer la captura de «Orden completada» de Binance P2P: compra/venta, pesos, precio, USDT, comisión,
+fecha, medio de pago y contraparte. Arma el mismo resumen y guarda solo al tocar **Guardar**; si los números no cierran
+(pesos ≠ precio × USDT) lo avisa. Si la plataforma no es Binance, se escribe en el pie de foto (`Bybit`, `otc`).
+
+Para activarlo, cada persona que corre el bot necesita su propia clave de Google Cloud Vision:
+
+1. En [Google Cloud Console](https://console.cloud.google.com) elegí o creá un proyecto.
+2. *APIs y servicios → Biblioteca → Cloud Vision API → Habilitar* (requiere facturación activa; Google suele incluir un cupo mensual gratis, revisá su tabla de precios).
+3. *APIs y servicios → Credenciales → Crear credenciales → Clave de API*.
+4. Editá la clave y, en *Restricciones de la API*, limitala a **Cloud Vision API**.
+5. Poné la clave en tu `.env` como `GOOGLE_VISION_API_KEY=...` (el archivo está en `.gitignore`; nunca la subas al repositorio) y reiniciá el bot.
+6. Mandale la captura al bot. Sin clave, el bot avisa que falta y sigue funcionando con texto y audios.
+
+La clave solo se envía a `vision.googleapis.com`, en la cabecera `X-Goog-Api-Key`. Si se filtra, borrala y creá otra.
+
 ## Seguridad del hub de referencia
 
 - Los tokens se guardan solo como hash SHA-256; el token se entrega una vez.

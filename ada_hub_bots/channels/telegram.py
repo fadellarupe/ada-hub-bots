@@ -13,10 +13,10 @@ log = logging.getLogger("ada_hub_bots.telegram")
 
 
 class TelegramChannel:
-    def __init__(self, token: str, engine, transcriber=None, api_base: str = "https://api.telegram.org"):
+    def __init__(self, token: str, engine, transcriber=None, ocr=None, api_base: str = "https://api.telegram.org"):
         if not token:
             raise ValueError("Falta TELEGRAM_BOT_TOKEN")
-        self.token, self.engine, self.transcriber = token, engine, transcriber
+        self.token, self.engine, self.transcriber, self.ocr = token, engine, transcriber, ocr
         self.api_base = api_base.rstrip("/")
         self.offset = 0
         self.stop = False
@@ -57,6 +57,11 @@ class TelegramChannel:
             msg = upd["message"]
             chat = msg["chat"]["id"]
             text = msg.get("text") or ""
+            img = (msg.get("photo") or [None])[-1] or (msg.get("document") if str((msg.get("document") or {}).get("mime_type", "")).startswith("image/") else None)
+            if img:
+                for r in self._image(chat, img, msg.get("caption") or ""):
+                    self.send(chat, r)
+                return
             if not text and (msg.get("voice") or msg.get("audio")):
                 text = self._voice(chat, msg.get("voice") or msg.get("audio"))
                 if text is None:
@@ -66,6 +71,22 @@ class TelegramChannel:
             return
         for r in replies:
             self.send(chat, r)
+
+    def _image(self, chat, img, caption):
+        from .. import flow, screenshot
+        if not self.engine.allowed_chat(chat):
+            return self.engine.handle(chat, text="")
+        if not self.ocr:
+            return [flow.Reply("Para leer capturas falta GOOGLE_VISION_API_KEY en el .env. Mientras tanto escribí la operación.")]
+        try:
+            self.api("sendMessage", {"chat_id": chat, "text": "🔍 Leyendo la captura…"})
+            d, aviso = screenshot.read_order(self.download(img["file_id"]), caption, self.ocr)
+        except Exception as e:  # noqa: BLE001
+            log.exception("captura")
+            return [flow.Reply(f"No pude leer la captura: {e}")]
+        if aviso:
+            return [flow.Reply(aviso)]
+        return self.engine.handle_drafts(chat, [d])
 
     def _voice(self, chat, voice):
         from .. import flow

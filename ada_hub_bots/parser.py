@@ -19,12 +19,14 @@ from typing import Optional
 
 ART = timezone(timedelta(hours=-3))
 
+DATE_RE = re.compile(r"\b(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b")
+
 NUM = r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?"
 
 PLATFORMS = {
     "binance": "binance", "bybit": "bybit", "okx": "okx", "bingx": "bingx", "bitget": "bitget",
     "letsbit": "letsbit", "fiwind": "fiwind", "cocos": "cocos", "ripio": "ripio", "lemon": "lemon",
-    "belo": "belo", "buenbit": "buenbit", "kucoin": "kucoin", "mexc": "mexc", "otc": "otc",
+    "belo": "belo", "buenbit": "buenbit", "kucoin": "kucoin", "mexc": "mexc",
 }
 PAYMENTS = {
     "mercadopago": "mercadopago", "mercado pago": "mercadopago", "mp": "mercadopago", "brubank": "brubank",
@@ -96,7 +98,18 @@ class Draft:
 def _when(text: str, now: datetime) -> Optional[int]:
     t = fold(text)
     day = now
-    if re.search(r"\banteayer\b", t):
+    dm = DATE_RE.search(t)
+    if dm:
+        dd, mo = int(dm.group(1)), int(dm.group(2))
+        yy = int(dm.group(3)) if dm.group(3) else now.year
+        yy += 2000 if yy < 100 else 0
+        try:
+            day = now.replace(year=yy, month=mo, day=dd)
+        except ValueError:
+            dm = None
+    if dm:
+        pass
+    elif re.search(r"\banteayer\b", t):
         day = now - timedelta(days=2)
     elif re.search(r"\bayer\b", t):
         day = now - timedelta(days=1)
@@ -144,6 +157,8 @@ def parse_segment(orig: str, seg_fold: str, side: str) -> Draft:
         if re.search(r"\b" + key + r"\b", s):
             d.platform = PLATFORMS[key]
             break
+    if re.search(r"\botc\b", s):
+        d.op_type = "otc"
     if re.search(r"\bcliente directo\b|\bcliente\s+[a-z]", s) or re.search(r"\bdirecto\b", s):
         d.op_type, d.platform = "cliente", "cliente_directo"
     for key in sorted(PAYMENTS, key=len, reverse=True):
@@ -178,7 +193,7 @@ def parse_segment(orig: str, seg_fold: str, side: str) -> Draft:
         d.price = rest.pop(0)
 
     # contraparte (sobre el texto original, mismas posiciones)
-    cm = re.search(r"\b(?:con|contraparte|cliente|comprador|vendedor)\s+([A-Za-z0-9_][\w.\-]*(?:\s+[A-ZÁÉÍÓÚÑ][\w.\-]*)?)", orig)
+    cm = re.search(r"\b(?i:con|contraparte|cliente|comprador|vendedor|otc)\s+([A-Za-z0-9_][\w.\-]*(?:\s+[A-ZÁÉÍÓÚÑ][\w.\-]*)?)", orig)
     if cm:
         name = cm.group(1).strip()
         first = fold(name.split()[0])
@@ -205,6 +220,7 @@ def parse_message(text: str, now: Optional[datetime] = None) -> list:
         seg_f = re.sub(r"^\w+\s*", " ", seg_f, count=1)   # saca el verbo
         seg_o = re.sub(r"^\w+\s*", " ", seg_o, count=1)
         # sacar fecha/hora del segmento para que no se confundan con numeros
+        seg_f = DATE_RE.sub(" ", seg_f)
         seg_f = re.sub(r"\b(?:anteayer|ayer|hoy)\b", " ", seg_f)
         seg_f = re.sub(r"(?:a las\s*)?\b(?:[01]?\d|2[0-3])[:.][0-5]\d\s*(?:hs|h)?\b", " ", seg_f)
         d = parse_segment(seg_o, seg_f, side)

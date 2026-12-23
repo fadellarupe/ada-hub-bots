@@ -21,6 +21,7 @@ AYUDA = (
     "• vendí 500 a 1760 bybit mercadopago con Juan\n"
     "• compré 300 a 1745 y vendí 300 a 1756 en bybit\n"
     "• venta 2k usdt por $3.500.000 binance ayer 14:30\n\n"
+    "También podés mandar la captura de la orden de Binance (con el nombre de la plataforma en el pie si no es Binance).\n"
     "Te muestro un resumen y se guarda recién cuando tocás Guardar.\n"
     "Comandos: /deshacer (borra lo último guardado), /resumen (hoy), /id, /ayuda"
 )
@@ -128,12 +129,28 @@ class Engine:
         if bad:
             lines = [f"Operación {i}: me falta {' y '.join(m)}." for i, m in bad]
             return [Reply("\n".join(lines) + "\nEscribila de nuevo completa (ej: compré 1000 usdt a 1750 en binance).")]
+        return self._propose(chat, drafts)
+
+    def _propose(self, chat: str, drafts: list) -> list:
         token = secrets.token_hex(4)
         self.pending[token] = (chat, drafts)
         lines = [describe(d) for d in drafts]
         warns = [w for d in drafts for w in d.warnings]
         body = "¿Guardo esto?\n" + "\n".join(lines) + ("\n⚠️ " + "\n⚠️ ".join(warns) if warns else "")
         return [Reply(body, [("✅ Guardar", "ok:" + token), ("✖ Cancelar", "no:" + token)])]
+
+    def allowed_chat(self, chat_id) -> bool:
+        return str(chat_id) in self.allowed
+
+    def handle_drafts(self, chat_id, drafts: list) -> list:
+        """Para canales que ya armaron borradores (p. ej. desde una captura). Misma confirmacion y mismos permisos."""
+        chat = str(chat_id)
+        if not self.allowed:
+            return self.handle(chat_id)
+        if chat not in self.allowed:
+            return []
+        with self._lock:
+            return self._propose(chat, drafts)
 
     def _action(self, chat: str, action: str) -> list:
         kind, _, token = action.partition(":")

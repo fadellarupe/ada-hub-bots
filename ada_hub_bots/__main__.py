@@ -5,7 +5,7 @@ import logging
 import os
 import sys
 
-from . import transcribe
+from . import screenshot, transcribe
 from .channels.telegram import TelegramChannel
 from .channels.whatsapp import WhatsAppChannel
 from .flow import Engine
@@ -40,12 +40,14 @@ def main(argv=None) -> None:
     allowed = {x.strip() for x in os.environ.get("ALLOWED_CHAT_IDS", "").split(",") if x.strip()}
     engine = Engine(sink, allowed, source=a.channel)
     stt = transcribe.transcribe if transcribe.available() else None
+    vkey = os.environ.get("GOOGLE_VISION_API_KEY", "")
+    ocr = (lambda img: screenshot.ocr_vision(img, vkey)) if vkey else None
     if a.channel == "telegram":
-        TelegramChannel(os.environ.get("TELEGRAM_BOT_TOKEN", ""), engine, stt).run()
+        TelegramChannel(os.environ.get("TELEGRAM_BOT_TOKEN", ""), engine, stt, ocr).run()
     elif a.channel == "whatsapp":
         WhatsAppChannel(engine, os.environ.get("WHATSAPP_ACCESS_TOKEN", ""), os.environ.get("WHATSAPP_PHONE_NUMBER_ID", ""),
                         os.environ.get("WHATSAPP_VERIFY_TOKEN", ""), os.environ.get("WHATSAPP_APP_SECRET", ""),
-                        stt, graph_version=os.environ.get("WHATSAPP_GRAPH_VERSION", "v21.0")).run(port=a.port)
+                        stt, ocr, graph_version=os.environ.get("WHATSAPP_GRAPH_VERSION", "v21.0")).run(port=a.port)
     else:  # consola: probar el flujo sin cuentas de Telegram ni WhatsApp
         engine.allowed = engine.allowed or {"consola"}
         print("Modo consola. Escribí una operación; 's' guarda, 'n' cancela, 'q' sale. /vincular para empezar.")

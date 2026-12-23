@@ -6,3 +6,5 @@ hub_reference.sqlite*
 .venv/
 dist/
 *.egg-info/
+client_secret*.json
+*.apps.googleusercontent.com.json
