@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.env
+hubada_tokens.json
+hub_reference.sqlite*
+.venv/
+dist/
+*.egg-info/

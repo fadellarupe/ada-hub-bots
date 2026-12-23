@@ -1,0 +1,20 @@
+[project]
+name = "ada-hub-bots"
+version = "0.1.0"
+description = "Bots de Telegram y WhatsApp para cargar operaciones P2P en el Hub ADA (login con Discord) + hub de referencia"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []
+
+[project.optional-dependencies]
+audio = ["faster-whisper"]
+
+[project.scripts]
+ada-hub-bots = "ada_hub_bots.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["ada_hub_bots", "ada_hub_bots.channels", "ada_hub_bots.sinks", "ada_hub_bots.reference_hub"]

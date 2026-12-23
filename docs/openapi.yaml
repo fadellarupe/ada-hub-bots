@@ -1,0 +1,115 @@
+openapi: 3.0.3
+info:
+  title: Hub ADA – ingesta de operaciones desde bots (propuesta)
+  version: 0.1.0
+  description: >
+    Contrato mínimo para que bots de chat (Telegram, WhatsApp) carguen operaciones P2P en la cuenta de una persona
+    después de que ella autorice el bot en el sitio de ADA con su login de Discord (OAuth2). Es una propuesta: hoy no existe.
+servers:
+  - url: https://hub-ada.example/api
+paths:
+  /v1/links:
+    post:
+      summary: Inicia la vinculación de un chat con una cuenta del hub
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channel, channel_user_id]
+              properties:
+                channel: { type: string, enum: [telegram, whatsapp] }
+                channel_user_id: { type: string }
+      responses:
+        "201":
+          description: Código de un solo uso (vence en ~10 min) y la URL donde la persona entra con Discord y autoriza
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, url]
+                properties:
+                  code: { type: string }
+                  url: { type: string, format: uri }
+  /v1/links/{code}:
+    get:
+      summary: Estado de la vinculación; devuelve el token una única vez cuando ya fue autorizada
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [pending, linked, expired] }
+                  token: { type: string, description: "solo si status=linked; scope operations:write" }
+  /v1/operations:
+    post:
+      summary: Crea una operación en la cuenta del token
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Operation" }
+      responses:
+        "201":
+          description: Creada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+        "400": { description: Datos inválidos }
+        "401": { description: Token vencido o revocado }
+        "429": { description: Demasiadas solicitudes }
+  /v1/operations/{id}:
+    delete:
+      summary: Borra una operación creada con este token
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Borrada }
+        "404": { description: No existe o no es de este token }
+  /v1/summary/today:
+    get:
+      summary: Resumen del día en texto (opcional)
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text: { type: string }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  schemas:
+    Operation:
+      type: object
+      required: [side, price, usdtAmount, arsAmount, ts]
+      properties:
+        side: { type: string, enum: [buy, sell] }
+        price: { type: number, exclusiveMinimum: 0 }
+        usdtAmount: { type: number, exclusiveMinimum: 0 }
+        arsAmount: { type: number, exclusiveMinimum: 0 }
+        asset: { type: string, enum: [USDT] }
+        platform: { type: string }
+        opType: { type: string, enum: [p2p, otc, cliente] }
+        counterparty: { type: string, nullable: true }
+        paymentMethod: { type: string, nullable: true }
+        feeType: { type: string, enum: [none, percent, fixed_usdt, fixed_ars] }
+        feeValue: { type: number }
+        ts: { type: integer, format: int64, description: epoch en milisegundos }
+        source: { type: string, enum: [telegram, whatsapp], description: informativo }
